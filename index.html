@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05050d">
+<title>Blind Break Putt — Daily</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;family=VT323&amp;display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    height: 100%;
+    background: #05050d;
+    overscroll-behavior: none;
+  }
+  body {
+    font-family: 'VT323', monospace;
+    color: #eaeadd;
+    user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #root { height: 100%; }
+
+  .bb-app {
+    height: 100dvh;
+    max-width: 430px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    background: radial-gradient(ellipse at center top, #1a1a2e 0%, #05050d 75%);
+  }
+
+  /* ---- header ---- */
+  .bb-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px;
+    min-height: 34px;
+  }
+  .bb-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px; letter-spacing: 1.5px;
+    color: #ffeb3b;
+    text-shadow: 2px 2px 0 #b8851a, 0 0 14px rgba(255,235,60,0.35);
+    white-space: nowrap;
+  }
+  .bb-header-btns { display: flex; gap: 6px; }
+  .bb-icon-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    width: 34px; height: 34px;
+    background: #12121c; color: #7ecfff;
+    border: 2px solid #2a2a3d;
+    border-top-color: #3d3d55; border-left-color: #3d3d55;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bb-icon-btn:active { transform: translate(1px, 1px); }
+
+  /* ---- chips ---- */
+  .bb-chips {
+    display: flex; align-items: center; justify-content: center;
+    gap: 6px; flex-wrap: wrap;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px; letter-spacing: 1px;
+  }
+  .chip {
+    padding: 4px 8px; background: #12121c;
+    border: 1px solid #2a2a3d; color: #9a9a85;
+    white-space: nowrap;
+  }
+  .chip-cyan { color: #7ecfff; }
+  .chip-gold { color: #e8c84d; }
+  .chip-green { color: #8be88b; }
+  .chip-dusk { color: #c8a85a; }
+
+  /* ---- HUD ---- */
+  .bb-hud {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 6px 10px; background: #12121c;
+    border: 2px solid #2a2a3d;
+    border-top-color: #3d3d55; border-left-color: #3d3d55;
+    text-align: center;
+  }
+  .bb-hud-cell { display: flex; flex-direction: column; gap: 1px; }
+  .bb-hud-label {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 6px; letter-spacing: 1px;
+    color: #888888; text-transform: uppercase;
+  }
+  .bb-hud-val { font-size: 22px; line-height: 1.05; color: #eaeadd; }
+  .bb-hud-cyan { color: #8ce1ff; }
+
+  /* ---- stage / canvas ---- */
+  .bb-stage {
+    flex: 1; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .bb-canvas-wrap {
+    position: relative;
+    height: min(100%, calc((100vw - 20px) * 1.5));
+    max-height: 100%;
+    aspect-ratio: 360 / 540;
+    border: 3px solid #2a2a3d;
+    box-shadow: 0 0 0 1px #000, 0 8px 24px rgba(0,0,0,0.5), inset 0 0 0 1px #3d3d55;
+    background: #000;
+  }
+  .bb-canvas {
+    width: 100%; height: 100%; display: block;
+    image-rendering: pixelated; touch-action: none; cursor: crosshair;
+  }
+
+  /* ---- overlays ---- */
+  .bb-overlay {
+    position: absolute; inset: 0;
+    background: rgba(8, 8, 14, 0.88);
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: safe center; gap: 12px; padding: 18px 16px;
+    text-align: center; animation: bbFadeIn 0.3s ease-out;
+    overflow-y: auto;
+  }
+  .bb-overlay > * { flex-shrink: 0; }
+  @keyframes bbFadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .bb-ov-tag {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px; letter-spacing: 1.5px; color: #7ecfff;
+  }
+  .bb-ov-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 15px; letter-spacing: 2px;
+    color: #ffeb3b;
+    text-shadow: 2px 2px 0 #b8851a;
+    animation: bbBlink 1.2s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bb-ov-title { animation: none; }
+  }
+  @keyframes bbBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+  .bb-ov-title.bb-red { color: #e84d3c; text-shadow: 2px 2px 0 #701f15; }
+  .bb-ov-title.bb-green { color: #8be88b; text-shadow: 2px 2px 0 #2c6538; }
+  .bb-ov-sub { font-size: 21px; color: #eaeadd; display: flex; align-items: center; gap: 8px; justify-content: center; }
+  .bb-hard-chip {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 6px; letter-spacing: 1px;
+    padding: 3px 6px; color: #e84d3c; border: 1px solid #e84d3c;
+  }
+  .bb-emoji-row { font-size: 22px; letter-spacing: 2px; }
+  .bb-fineprint { font-size: 16px; color: #9a9a85; }
+  .bb-streak-row {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px; letter-spacing: 1px; color: #ff82c8;
+  }
+  .bb-countdown {
+    display: flex; flex-direction: column; gap: 4px; align-items: center;
+    padding: 8px 14px;
+    background: #12121c; border: 1px solid #2a2a3d;
+  }
+  .bb-countdown-label {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 6px; letter-spacing: 1px; color: #888888;
+  }
+  .bb-countdown-time { font-size: 26px; color: #7ecfff; font-variant-numeric: tabular-nums; }
+
+  .bb-btn-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .bb-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px; letter-spacing: 2px;
+    padding: 13px 20px;
+    min-height: 44px;
+    background: #ffeb3b; color: #1a1a2e;
+    border: none;
+    border-top: 3px solid #fff8a3; border-left: 3px solid #fff8a3;
+    border-right: 3px solid #b8851a; border-bottom: 3px solid #b8851a;
+    cursor: pointer; text-transform: uppercase;
+  }
+  .bb-btn:active {
+    border-top-color: #b8851a; border-left-color: #b8851a;
+    border-right-color: #fff8a3; border-bottom-color: #fff8a3;
+    transform: translate(1px, 1px);
+  }
+  .bb-btn.secondary {
+    background: #2a2a3d; color: #eaeadd;
+    border-top-color: #4a4a65; border-left-color: #4a4a65;
+    border-right-color: #12121c; border-bottom-color: #12121c;
+  }
+  .bb-link-row { display: flex; gap: 18px; }
+  .bb-link {
+    font-family: 'VT323', monospace;
+    font-size: 18px; color: #9a9a85;
+    background: none; border: none; cursor: pointer;
+    text-decoration: underline; text-underline-offset: 3px;
+    padding: 6px 2px;
+  }
+  .bb-link:active { color: #eaeadd; }
+
+  .bb-howto { font-size: 18px; line-height: 1.3; color: #cfcfbe; max-width: 300px; display: flex; flex-direction: column; gap: 10px; }
+  .bb-howto p { margin: 0; text-wrap: pretty; }
+  .bb-howto b { color: #ffeb3b; font-weight: normal; }
+
+  /* ---- stats ---- */
+  .bb-stats-grid { display: flex; gap: 10px; }
+  .bb-stat {
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 8px 14px; min-width: 64px;
+    background: #12121c; border: 1px solid #2a2a3d;
+  }
+  .bb-stat-val { font-size: 28px; color: #eaeadd; line-height: 1; }
+  .bb-stat-label {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 6px; letter-spacing: 1px; color: #888888; text-transform: uppercase;
+  }
+  .bb-dist { display: flex; flex-direction: column; gap: 5px; width: 100%; max-width: 280px; }
+  .bb-dist-row {
+    display: grid; grid-template-columns: 64px 1fr 24px;
+    gap: 8px; align-items: center;
+  }
+  .bb-dist-label {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 6px; letter-spacing: 1px; color: #9a9a85; text-align: right;
+  }
+  .bb-dist-bar-track { height: 12px; background: #12121c; border: 1px solid #2a2a3d; display: block; }
+  .bb-dist-bar { display: block; height: 100%; }
+  .bb-dist-n { font-size: 17px; color: #eaeadd; text-align: left; }
+
+  /* ---- instruction line ---- */
+  .bb-instr {
+    font-size: 18px; color: #9a9a85;
+    text-align: center; min-height: 24px; letter-spacing: 0.5px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ---- controls ---- */
+  .bb-controls {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr 1fr 1fr 1fr;
+    gap: 6px;
+  }
+  .bb-toggle {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px; letter-spacing: 1px;
+    min-height: 46px;
+    padding: 6px 2px;
+    background: #12121c; color: #888888;
+    border: 2px solid #2a2a3d;
+    border-top-color: #3d3d55; border-left-color: #3d3d55;
+    cursor: pointer; text-transform: uppercase;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px;
+  }
+  .bb-toggle-glyph { font-size: 11px; }
+  .bb-toggle.on {
+    background: #2a2a3d; color: #ffeb3b;
+    border-top-color: #12121c; border-left-color: #12121c;
+    border-right-color: #4a4a65; border-bottom-color: #4a4a65;
+  }
+  .bb-toggle.bb-toggle-survey.on { color: #8ce1ff; }
+  .bb-toggle.disabled { opacity: 0.35; cursor: not-allowed; }
+
+  @media (min-height: 760px) {
+    .bb-title { font-size: 12px; }
+    .bb-app { gap: 8px; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="game-core.js"></script>
+<script type="text/babel" src="game-canvas.jsx"></script>
+<script type="text/babel" src="app.jsx"></script>
+</body>
+</html>
