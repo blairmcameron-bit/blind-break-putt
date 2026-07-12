@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  
+  <defs>
+    <clipPath id="c"><circle cx="48" cy="48" r="46"></circle></clipPath>
+  </defs>
+
+  
+  <circle cx="48" cy="48" r="46" fill="#12121c"></circle>
+
+  <g clip-path="url(#c)" shape-rendering="crispEdges">
+    
+    <rect x="0" y="0" width="96" height="34" fill="#0d0d18"></rect>
+    
+    <rect x="14" y="10" width="3" height="3" fill="#f4f4d6"></rect>
+    <rect x="30" y="18" width="2" height="2" fill="#a8a880"></rect>
+    <rect x="70" y="8" width="3" height="3" fill="#f4f4d6"></rect>
+    <rect x="82" y="20" width="2" height="2" fill="#a8a880"></rect>
+    <rect x="52" y="6" width="2" height="2" fill="#a8a880"></rect>
+
+    
+    <rect x="0" y="34" width="96" height="62" fill="#4a9d3a"></rect>
+    <rect x="0" y="34" width="96" height="4" fill="#5dba47"></rect>
+    <rect x="8" y="46" width="4" height="4" fill="#3d8a2e"></rect>
+    <rect x="20" y="58" width="4" height="4" fill="#3d8a2e"></rect>
+    <rect x="10" y="72" width="4" height="4" fill="#3d8a2e"></rect>
+    <rect x="78" y="50" width="4" height="4" fill="#3d8a2e"></rect>
+    <rect x="70" y="68" width="4" height="4" fill="#3d8a2e"></rect>
+    <rect x="34" y="80" width="4" height="4" fill="#3d8a2e"></rect>
+    <rect x="58" y="86" width="4" height="4" fill="#3d8a2e"></rect>
+
+    
+    <rect x="52" y="60" width="20" height="8" fill="#2f7024" opacity="0.45"></rect>
+
+    
+    <rect x="60" y="42" width="14" height="6" fill="#070707"></rect>
+    <rect x="62" y="40" width="10" height="2" fill="#070707"></rect>
+    <rect x="62" y="48" width="10" height="2" fill="#1f1f1f"></rect>
+
+    
+    <rect x="66" y="16" width="3" height="26" fill="#e8e8e8"></rect>
+    <rect x="69" y="16" width="14" height="10" fill="#e84d3c"></rect>
+    <rect x="69" y="26" width="14" height="2" fill="#b83225"></rect>
+
+    
+    <rect x="38" y="64" width="3" height="3" fill="#ffeb3b"></rect>
+    <rect x="44" y="60" width="3" height="3" fill="#ffeb3b"></rect>
+    <rect x="50" y="56" width="3" height="3" fill="#ffeb3b"></rect>
+    <rect x="56" y="52" width="3" height="3" fill="#ffeb3b"></rect>
+
+    
+    <rect x="25" y="68" width="8" height="8" fill="#ffffff"></rect>
+    <rect x="27" y="70" width="4" height="4" fill="#dcdcdc"></rect>
+    <rect x="25" y="68" width="2" height="2" fill="#ffffff"></rect>
+  </g>
+
+  
+  <circle cx="48" cy="48" r="46" fill="none" stroke="#2a2a3d" stroke-width="4"></circle>
+  <circle cx="48" cy="48" r="43" fill="none" stroke="#ffeb3b" stroke-width="2"></circle>
+</svg>
