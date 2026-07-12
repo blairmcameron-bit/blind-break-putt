@@ -10,6 +10,7 @@ function GameCanvas({
   sound,           // SoundEngine
   hintOn, hardMode,
   surveyArmed, surveysLeft,
+  onLip,           // optional: lip-out happened (used by training)
   initState,       // optional resume: {x, y, strokes, seq}
   onUpdate,        // ({strokes}) after a stroke fires
   onSurveyFired,   // () survey consumed
@@ -26,9 +27,11 @@ function GameCanvas({
   const strokesRef = useRef(0);
   const seqRef = useRef([]);
   const [phase, setPhase] = useState("transition");
+  const phaseRef = useRef("transition");
+  const setPhaseBoth = useCallback((p) => { phaseRef.current = p; setPhase(p); }, []);
 
   const propsRef = useRef({});
-  propsRef.current = { def, hintOn, hardMode, surveyArmed, surveysLeft, onUpdate, onSurveyFired, onBallStopped, onFinish };
+  propsRef.current = { def, palette, hintOn, hardMode, surveyArmed, surveysLeft, onUpdate, onSurveyFired, onBallStopped, onFinish, onLip };
 
   const resetHole = useCallback(() => {
     const init = initState || null;
@@ -50,9 +53,9 @@ function GameCanvas({
     pointerRef.current.down = false;
     if (intro) {
       transitionRef.current = { start: performance.now(), ...intro };
-      setPhase("transition");
+      setPhaseBoth("transition");
     } else {
-      setPhase("aim");
+      setPhaseBoth("aim");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defKey]);
@@ -63,7 +66,7 @@ function GameCanvas({
   const finishHole = (pickedUp) => {
     const finalStrokes = pickedUp ? def.par + 4 : strokesRef.current;
     stateRef.current.holed = true;
-    setPhase("holed");
+    setPhaseBoth("holed");
     propsRef.current.onFinish({ strokes: finalStrokes, pickedUp, seq: seqRef.current.slice() });
   };
 
@@ -78,7 +81,7 @@ function GameCanvas({
     strokesRef.current++;
     seqRef.current.push("P");
     propsRef.current.onUpdate({ strokes: strokesRef.current });
-    setPhase("rolling");
+    setPhaseBoth("rolling");
   };
 
   const fireSurvey = (vx, vy) => {
@@ -91,7 +94,7 @@ function GameCanvas({
     sound.survey();
     seqRef.current.push("S");
     propsRef.current.onSurveyFired();
-    setPhase("rolling");
+    setPhaseBoth("rolling");
   };
 
   // ============ GAME LOOP ============
@@ -116,7 +119,7 @@ function GameCanvas({
           s.survey.path.push({ x: s.survey.b.x, y: s.survey.b.y });
         }
         if (ev & B.EV_BOUNCED) sound.wall();
-        if (ev & B.EV_LIPPED) { sound.lip(); s.lipFlash = 16; }
+        if (ev & B.EV_LIPPED) { sound.lip(); s.lipFlash = 16; if (P.onLip) P.onLip(); }
         if (ev & B.EV_TELEPORTED) sound.portal();
         if (ev & (B.EV_HOLED | B.EV_STOPPED)) {
           if (ev & B.EV_HOLED) {
@@ -126,7 +129,7 @@ function GameCanvas({
           s.surveyTracers.push({ points: s.survey.path });
           if (s.surveyTracers.length > 6) s.surveyTracers.shift();
           s.survey = null;
-          setPhase("aim");
+          setPhaseBoth("aim");
         }
         return;
       }
@@ -144,6 +147,7 @@ function GameCanvas({
           sound.lip();
           s.lipFlash = 16;
           s.floats.push({ x: P.def.hole.x, y: P.def.hole.y - 16, text: "LIP OUT!", color: "#ffeb3b", frames: 80 });
+          if (P.onLip) P.onLip();
         }
 
         if (ev & (B.EV_HOLED | B.EV_STOPPED)) {
@@ -160,47 +164,61 @@ function GameCanvas({
             finishHole(true);
           } else {
             P.onBallStopped({ x: s.ball.x, y: s.ball.y, strokes: strokesRef.current, seq: seqRef.current.slice() });
-            setPhase("aim");
+            setPhaseBoth("aim");
           }
         }
       }
     };
 
     const loop = (now) => {
-      const t = timeRef.current;
-      let dt = now - t.last;
-      t.last = now;
-      if (dt > 200) dt = 200;
-      t.acc += dt;
-      let n = 0;
-      while (t.acc >= 16.667 && n < 3) {
-        if (phase === "rolling") stepGame();
-        else {
-          const s = stateRef.current;
-          if (s) {
-            s.floats = s.floats.filter((f) => --f.frames > 0);
-            if (s.lipFlash > 0) s.lipFlash--;
-            if (phase === "holed") s.replayTick++;
-          }
-        }
-        t.acc -= 16.667;
-        n++;
-      }
-      if (n === 3) t.acc = 0;
-
-      if (phase === "transition") {
-        const el = now - transitionRef.current.start;
-        drawTransition(el);
-        if (el > 2400) setPhase("aim");
-      } else {
-        draw();
-      }
+      // Schedule FIRST so a drawing/step exception can never kill the loop.
       raf = requestAnimationFrame(loop);
+      try { tick(now); } catch (err) { console.error("BBP loop error", err); }
+    };
+    const tick = (now) => {
+        const phase = phaseRef.current;
+        const t = timeRef.current;
+        let dt = now - t.last;
+        t.last = now;
+        // Catch up after throttled/hidden periods: fast-forward the sim so
+        // rolls settle even when timers fire rarely (background tabs, embeds).
+        if (dt > 20000) dt = 20000;
+        t.acc += dt;
+        let n = 0;
+        const cap = phase === "rolling" ? 1200 : 3;
+        while (t.acc >= 16.667 && n < cap) {
+          if (phase === "rolling") stepGame();
+          else {
+            const s = stateRef.current;
+            if (s) {
+              s.floats = s.floats.filter((f) => --f.frames > 0);
+              if (s.lipFlash > 0) s.lipFlash--;
+              if (phase === "holed") s.replayTick++;
+            }
+          }
+          t.acc -= 16.667;
+          n++;
+        }
+        if (n === cap) t.acc = 0;
+
+        if (phaseRef.current === "transition") {
+          const el = now - transitionRef.current.start;
+          drawTransition(el);
+          if (el > 2400) setPhaseBoth("aim");
+        } else {
+          draw();
+        }
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    // Watchdog: rAF starves in hidden/background documents (tab switch, embeds).
+    // Keep game time moving so transitions end and rolls settle while hidden.
+    const iv = setInterval(() => {
+      if (!document.hidden) return;
+      try { tick(performance.now()); } catch (err) { console.error("BBP watchdog error", err); }
+    }, 100);
+    return () => { cancelAnimationFrame(raf); clearInterval(iv); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, defKey, hintOn, hardMode, surveyArmed, surveysLeft, palette]);
+  }, [defKey]);
 
   // ============ INPUT ============
   const getPt = (e) => {
@@ -216,7 +234,7 @@ function GameCanvas({
     const s = stateRef.current;
     if (!s) return;
     sound.ensure();
-    if (phase !== "aim" || s.rolling || s.holed) return;
+    if (phaseRef.current !== "aim" || s.rolling || s.holed) return;
     const { x, y } = getPt(e);
     pointerRef.current = { down: true, startX: x, startY: y, curX: x, curY: y };
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -232,7 +250,7 @@ function GameCanvas({
   const onPointerUp = () => {
     const p = pointerRef.current;
     const s = stateRef.current;
-    if (!p.down || !s || s.rolling || s.holed || phase !== "aim") { p.down = false; return; }
+    if (!p.down || !s || s.rolling || s.holed || phaseRef.current !== "aim") { p.down = false; return; }
     p.down = false;
     const dx = p.startX - p.curX;
     const dy = p.startY - p.curY;
@@ -308,6 +326,9 @@ function GameCanvas({
     const ctx = canvas.getContext("2d");
     const s = stateRef.current;
     const p = pointerRef.current;
+    // Loop captures ONE draw instance per defKey — all dynamic values must come from refs.
+    const { def, palette, hintOn, hardMode, surveyArmed, surveysLeft } = propsRef.current;
+    const phase = phaseRef.current;
     const W = B.W, H = B.H;
 
     ctx.fillStyle = "#0d0d18";

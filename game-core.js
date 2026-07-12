@@ -470,7 +470,17 @@
 
   // ============ SOUND ============
   class SoundEngine {
-    constructor() { this.ctx = null; this.enabled = true; }
+    constructor() { this.ctx = null; this.enabled = true; this._unlockAttached = false; }
+    // Retry-unlock on every user gesture — needed inside cross-origin iframe embeds
+    // where the AudioContext can stay suspended past the first tap.
+    attachUnlock() {
+      if (this._unlockAttached) return;
+      this._unlockAttached = true;
+      const un = () => { this.ensure(); };
+      window.addEventListener("pointerdown", un, true);
+      window.addEventListener("touchend", un, true);
+      window.addEventListener("keydown", un, true);
+    }
     ensure() {
       if (!this.ctx) {
         try {
@@ -535,20 +545,10 @@
   }
 
   // ============ DAILY ============
-  // Day #1 = launch day. Same calendar date → same hole for everyone.
+  // Day #1 = launch day. Same calendar date → same 18 holes for everyone.
   const EPOCH = { y: 2026, m: 5, d: 10 }; // June 10, 2026 (month 0-based)
 
-  // getDay(): 0=Sun … 6=Sat. Easy Monday → brutal Sunday.
-  const WEEKDAY_RAMP = [16, 1, 3, 6, 9, 12, 14];
-  const WEEKDAY_LABEL = [
-    "SUNDAY · BRUTAL",
-    "MONDAY · WARM-UP",
-    "TUESDAY · GENTLE",
-    "WEDNESDAY · TRICKY",
-    "THURSDAY · WILD",
-    "FRIDAY · SHARP",
-    "SATURDAY · DUSK RUN",
-  ];
+  const DAY_NAMES = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 
   function hashStr(s) {
     let h = 2166136261;
@@ -559,28 +559,59 @@
     return h | 0;
   }
 
-  function dailyInfo(now) {
+  const pad2 = (n) => String(n).padStart(2, "0");
+
+  function dayPlan(now) {
     now = now || new Date();
-    const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
-    const mid = new Date(y, m, d);
+    const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const epoch = new Date(EPOCH.y, EPOCH.m, EPOCH.d);
     const dayNum = Math.round((mid - epoch) / 86400000) + 1;
-    const dateStr = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
-    const wd = mid.getDay();
-    const rampIdx = WEEKDAY_RAMP[wd];
+    const dateStr = mid.getFullYear() + "-" + pad2(mid.getMonth() + 1) + "-" + pad2(mid.getDate());
+    const holes = [];
+    for (let i = 0; i < 18; i++) {
+      holes.push({ rampIdx: i, seed: hashStr("bbp-" + dateStr + "-h" + i) });
+    }
     return {
-      dateStr,
-      dayNum,
-      weekday: wd,
-      rampIdx,
-      seed: hashStr("bbp-" + dateStr),
-      surveys: rampIdx < 9 ? 2 : 3,
-      label: WEEKDAY_LABEL[wd],
+      dateStr, dayNum,
+      dayName: DAY_NAMES[mid.getDay()],
+      holes,
+      surveysPerHole: 1,
+      totalPar: 72,
     };
   }
 
-  function dailyHole(info) {
-    return generateHole(mulberry32(info.seed), info.rampIdx);
+  // Generate all 18 holes, then normalize total par to 72 (PGA-style card).
+  function roundHoles(plan) {
+    const defs = plan.holes.map((h) => generateHole(mulberry32(h.seed), h.rampIdx));
+    let total = defs.reduce((a, d) => a + d.par, 0);
+    let guard = 0;
+    while (total < plan.totalPar && guard++ < 40) {
+      // raise par on the most feature-heavy hole that still has headroom
+      let best = -1, bestScore = -1;
+      defs.forEach((d, i) => {
+        if (d.par >= 6) return;
+        const sc = featureCount(d) * 10 + (6 - d.par);
+        if (sc > bestScore) { bestScore = sc; best = i; }
+      });
+      if (best < 0) break;
+      defs[best].par++; total++;
+    }
+    while (total > plan.totalPar && guard++ < 80) {
+      let best = -1, bestScore = -1;
+      defs.forEach((d, i) => {
+        if (d.par <= 2) return;
+        const sc = (6 - featureCount(d)) * 10 + d.par;
+        if (sc > bestScore) { bestScore = sc; best = i; }
+      });
+      if (best < 0) break;
+      defs[best].par--; total--;
+    }
+    return defs;
+  }
+
+  // Flat, feature-free green for the guided training hole.
+  function tutorialHole() {
+    return { ball: { x: 180, y: 460 }, hole: { x: 180, y: 110 }, par: 50 };
   }
 
   function randomFreeHole() {
@@ -602,6 +633,6 @@
     mulberry32, stepBall, simulatePutt, solveFrom,
     generateHole, featureCount, simulateGhost, greenPalette,
     SoundEngine,
-    dailyInfo, dailyHole, randomFreeHole, msUntilTomorrow,
+    dayPlan, roundHoles, tutorialHole, randomFreeHole, msUntilTomorrow,
   };
 })();
